@@ -1,0 +1,111 @@
+modules:
+  jira:issuePanel:
+    - key: dealdesk-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: DealDesk Context Copilot
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  rovo:mcp:
+    - key: dealdesk-mcp-server
+      name: DealDesk Approval MCP
+      tools:
+        - analyze-deal-ticket
+        - record-approval-decision
+        - post-deal-brief
+        - list-deal-approvals
+
+  action:
+    - key: analyze-deal-ticket
+      name: Analyze Deal Ticket Terms & Redlines
+      function: analyzeDealFn
+      actionVerb: GET
+      description: Parses ACV dollar value, discount percentage, payment terms (Net-X), legal/security redlines, and required cross-functional approvals (Sales VP, Finance, Legal, InfoSec) from a Jira deal desk issue.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key for the deal request (e.g., PLAT-1)
+
+    - key: record-approval-decision
+      name: Record Department Approval Decision
+      function: recordApprovalFn
+      actionVerb: CREATE
+      description: Records an APPROVED or REJECTED sign-off decision for a specific department (Finance, Legal, Sales VP, InfoSec, Sales Ops) in Forge Storage and recalculates the deal status.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key (e.g., PLAT-1)
+        team:
+          title: Department Team
+          type: string
+          required: true
+          description: Approving team name (Finance, Legal, Sales VP, InfoSec, or Sales Ops)
+        decision:
+          title: Decision
+          type: string
+          required: true
+          description: APPROVED or REJECTED
+        note:
+          title: Approval Note
+          type: string
+          required: false
+          description: Optional context or rationale for the approval record
+
+    - key: post-deal-brief
+      name: Post DealDesk Summary Comment
+      function: postBriefFn
+      actionVerb: CREATE
+      description: Posts a structured DealDesk commercial summary, redline list, and approval routing checklist comment directly onto a Jira issue.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key (e.g., PLAT-1)
+
+    - key: list-deal-approvals
+      name: List Deal Approval History
+      function: listApprovalsFn
+      actionVerb: GET
+      description: Retrieves the chronological Forge Storage approval audit log for a Jira deal issue.
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key (e.g., PLAT-1)
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: analyzeDealFn
+      handler: mcp-actions.analyzeDealTicketAction
+    - key: recordApprovalFn
+      handler: mcp-actions.recordApprovalDecisionAction
+    - key: postBriefFn
+      handler: mcp-actions.postDealBriefAction
+    - key: listApprovalsFn
+      handler: mcp-actions.listDealApprovalsAction
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - storage:app
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/d454117e-df77-46be-9ade-9db6c12ce112
